@@ -1,93 +1,64 @@
 # 基于预训练语言模型的中文文本分类系统
 
-中文情感二分类任务，使用 HuggingFace `transformers` 对中文预训练模型  
-`hfl/rbt3` 进行微调，CPU 即可训练。
+输入一条中文评论，系统输出负面和正面两个得分。标签 0 表示负面，1 表示正面。可调节负面判定阈值，也可以批量导出结果。数据来自 [ChnSentiCorp](https://huggingface.co/datasets/ndiy/ChnSentiCorp)，预训练模型为 [hfl/rbt3](https://huggingface.co/hfl/rbt3)。
 
-## 项目简介
+## 相同原文出现在不同集合时，如何评估？
 
-- 任务：中文情感分类（负面 / 正面），数据集 ChnSentiCorp（约1.9万条）
-- 方法：预训练语言模型 + 全连接分类头，微调（fine-tuning）
-- 框架：PyTorch + Transformers + Datasets + scikit-learn
+原训练集有 19,146 条，评估集有 1,200 条，其中 325 条能在训练集中找到完全相同的原文。原实验每轮都用这批数据选模型。第二轮 checkpoint-1198 判对 1,076 条，准确率 **89.67%**，宏平均 F1 为 0.896659。混淆矩阵按真实类别分行、预测类别分列。
 
-## 环境依赖与安装
+| 原评估集 | 预测负面 | 预测正面 |
+| --- | ---: | ---: |
+| 真实负面 | 543 | 64 |
+| 真实正面 | 60 | 533 |
 
-```bash
-# CPU 版 PyTorch（务必用这个源）
-pip install torch --index-url https://download.pytorch.org/whl/cpu
+补充实验将两份文件合并，按原文分组，用种子 42 打乱组，再按目标比例分配。训练、验证、测试分别有 16,276、2,035、2,035 条，两两检查均有 0 条相同原文。保留了 30 组同文异标记录。分组能避免完全相同的字符串跨集合，仍可能存在近义改写。
 
-# 其余依赖
-pip install -r requirements.txt
-```
+| 新划分的测试集 | 准确率 | 宏平均 F1 | 负面召回率 |
+| --- | ---: | ---: | ---: |
+| 字符 TF-IDF + 逻辑回归 | 84.77% | 0.8476 | 86.12% |
+| 字符 TF-IDF + 多项式朴素贝叶斯 | 82.85% | 0.8283 | 82.35% |
 
-## 数据与模型准备
+两种基线使用同样的 2 至 5 字符片段，仅用训练集拟合词表和权重。逻辑回归多判对 39 条。原 RBT3 与这两行的评估数据不同，不能用 89.67% 减去表中数字来衡量模型提升。新版 RBT3 已用小样本验证训练和保存流程，完整分组训练尚未执行。[查看汇总结果](results.json)。
 
-运行下载脚本，自动把模型（hfl/rbt3）和数据集（ChnSentiCorp）下载到本地：
+## 复现实验
 
-```bash
+从项目根目录运行。实测环境为 Python 3.13、PyTorch 2.16 CPU、Transformers 5.27.1、scikit-learn 1.10.0。首次下载需联网。已有本地数据和权重时可以跳过下载。
+
+~~~bash
+python -m pip install -r requirements.txt
+python -m unittest -v test_project
+python download.py --data-only
+python split_data.py --seed 42
+python baselines.py
+~~~
+
+完整版下载会补齐模型。训练默认使用验证集准确率选轮次，保存到新目录，最后单独评估测试集。重复实验时请用 --output-dir 指定空目录。
+
+~~~bash
 python download.py
-```
+python train.py
+python eval.py --checkpoint output/grouped/best --output-json output/test_metrics.json
+python predict.py --checkpoint output/grouped/best --text "房间干净，服务很周到"
+python predict.py --checkpoint output/grouped/best --input-csv examples.csv --output-csv output/predictions.csv
+~~~
 
-## 运行教程
+批量文件用 UTF-8 编码，表头需包含 text。若负面得分大于等于阈值，预测为负面。默认阈值为 0.5。可在验证集上考察 --threshold 0.4 等设置，确定后再运行测试。导出的逐条 CSV 含原文，仅供本地分析。
 
-```bash
-python train.py   # 训练，自动保存最优模型到 output/
-python eval.py    # 评估，输出准确率、F1、混淆矩阵、bad case
-```
+## 核对原报告
 
-## 目录结构
+已有当时的第二轮检查点时，可按下列命令复评。旧输出根目录未必对应第二轮。重新训练受初始化、依赖版本等影响，结果可能不同。
 
-```
-chinese-sentiment-classification/
-├── train.py            # 训练脚本（含本组超参数选型与训练摘要导出）
-├── eval.py             # 评估脚本（含评估结果持久化）
-├── download.py         # 下载模型与数据（国内镜像 + 权重格式兼容）
-├── requirements.txt    # 依赖
-├── models/rbt3/        # 模型权重（download.py 生成，不入库）
-├── data/               # 数据集（download.py 生成，不入库）
-├── output/             # 训练产物（运行后生成，不入库）
-│   ├── train_summary.json  # 训练配置与指标（train.py 生成）
-│   └── eval_result.txt     # 评估结果文本（eval.py 生成）
-└── README.md
-```
+~~~bash
+python eval.py --checkpoint output/checkpoint-1198 --data-file data/test.parquet --output-json output/round2.json
+~~~
 
-## 本组设计与改进说明
+要按原划分重新训练，可运行 `python train.py --data-dir data --eval-split test --output-dir output/original`。此时 test 参与选轮，结果只能作为选模评估记录。
 
-小组：王艳杰（队长，负责算法与训练）、张依（负责数据预处理、评估与仓库维护）。  
-在课程提供的训练框架基础上，本组完成的定制化工作包括：
+## 目录及文件
 
-1. **模型与超参数选型**：选用轻量级中文 RoBERTa-tiny（`hfl/rbt3`）以适应纯 CPU 环境；  
-   经调参确定 `EPOCHS=3、LR=2e-5、BATCH=32、MAX_LEN=128`，并在配置区注明选型理由。
-2. **下载兼容性改进**：`download.py` 改用 hf-mirror 国内镜像，并加入新版 PyTorch 对旧版  
-   `pytorch_model.bin` 权重的加载兼容转换，保证环境可复现。
-3. **实验结果持久化**：`train.py` 新增训练配置与测试指标导出（`output/train_summary.json`），  
-   `eval.py` 新增准确率、F1、分类报告与混淆矩阵的文本导出（`output/eval_result.txt`），  
-   便于报告撰写与结果核对。
-4. **错误样本分析**：`eval.py` 按置信度排序输出高置信度误判样本，用于分析数据集标注噪声。
+- download.py 准备 data/ 和 models/rbt3/。split_data.py 在 data/grouped/ 生成三份数据及切分记录。
+- baselines.py 输出 output/baselines.json。train.py 保存每轮检查点、最佳模型及 run_manifest.json。
+- eval.py 和 metrics.py 计算分类指标。predict.py 处理单条和批量预测。
+- test_project.py 检查混淆矩阵对应的指标、阈值边界与分组规则。results.json 仅保存汇总值。
 
-## 实验结果
-
-在 ChnSentiCorp 测试集（1200 条样本）上的最终评估结果：
-
-| 指标           | 数值     |
-| ------------ | ------ |
-| 准确率 Accuracy | 89.67% |
-| 宏平均 F1       | 89.67% |
-
-混淆矩阵（行 = 真实类别，列 = 预测类别）：
-
-|      | 预测负面 | 预测正面 | 合计  |
-| ---- | ---- | ---- | --- |
-| 真实负面 | 543  | 64   | 607 |
-| 真实正面 | 60   | 533  | 593 |
-
-- 负面类别：精确率 0.9005、召回率 0.8946、F1 值 0.8975
-- 各轮验证集准确率：第 1 轮 88.67% → 第 2 轮 89.67%（最优）→ 第 3 轮 89.58%
-- 错误样本分析表明，部分误判源于数据集标注噪声（如含否定词的正面评价），模型对两个类别的分类性能较均衡。
-
-> 复现方式：按上方步骤依次运行 `download.py`、`train.py`、`eval.py` 后，终端会打印上述完整指标、分类报告与 bad case 样例。
-
-## 使用说明
-
-- 修改任务：改 `train.py` 顶部 `DATA_FILES`、`NUM_LABELS`、`LABEL_NAMES`
-- 修改模型：改 `MODEL_NAME`（如换成 `hfl/rbt6`、`bert-base-chinese`）
-- 调整训练：改 `EPOCHS`、`LR`、`BATCH`、`MAX_LEN`
+补充实验脚本、代码整理与结果核对使用了 OpenAI Codex 辅助。公开文件不包含评论原文数据集、个人报告或模型权重。
