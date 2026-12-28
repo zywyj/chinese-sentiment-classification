@@ -1,0 +1,15 @@
+# 模型权重（太大，由 download.py 从网上下载）
+models/
+
+# 数据集（由 download.py 从网上下载）
+data/
+
+# 训练产物
+output/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 系统文件
+.DS_Store
