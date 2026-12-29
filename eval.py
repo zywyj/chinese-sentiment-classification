@@ -44,7 +44,7 @@ def main() -> None:
         args.output_csv.parent.mkdir(parents=True, exist_ok=True)
         with open(args.output_csv, "w", encoding="utf-8-sig", newline="") as f:
             writer = csv.writer(f); writer.writerow(["text", "label", "negative_probability", "prediction"])
-            writer.writerows([[t, y, round(p, 6), pred] for t, y, p, pred in zip(texts, labels, negative_probs, preds)])
+            writer.writerows(zip(texts, labels, negative_probs, preds, strict=True))
 
 
 if __name__ == "__main__":

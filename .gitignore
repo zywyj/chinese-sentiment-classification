@@ -6,3 +6,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 .DS_Store
+*.csv
+*.parquet
+*.safetensors
+*.bin
+*.docx
+*.pdf
+*.pptx
+*.zip

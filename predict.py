@@ -1,8 +1,8 @@
 """Offline inference for one or many Chinese texts.
 
 Examples:
-    python predict.py --checkpoint output/checkpoint-1198 --text "房间干净，服务很好"
-    python predict.py --checkpoint output/checkpoint-1198 --input-csv examples.csv --output-csv predictions.csv
+    python predict.py --checkpoint output/grouped/best --text "房间干净，服务很好"
+    python predict.py --checkpoint output/grouped/best --input-csv examples.csv --output-csv predictions.csv
 """
 from __future__ import annotations
 
