@@ -2,6 +2,21 @@
 
 输入一条中文评论，判断整体情感是负面（0）还是正面（1）。本项目用 [hfl/rbt3](https://huggingface.co/hfl/rbt3) 微调二分类器，并与字符 TF-IDF 逻辑回归、多项式朴素贝叶斯比较。支持单句和 CSV 批量预测。
 
+## 在本机打开实时预测页
+
+先按下方“环境与复现”完成训练，或准备好自己的微调检查点。进入仓库根目录后运行以下命令。
+
+~~~bash
+python server.py --open
+~~~
+
+默认地址为 http://127.0.0.1:8765/ 。应用只监听本机，启动时加载 output/grouped/best 一次。可用 --checkpoint 指定其他本地目录，用 --port 更换端口。按 Ctrl+C 退出。服务只接受本机同源请求，不提供登录功能，请勿对外转发端口。
+
+1. 输入一句新评论，点击“开始预测”。页面显示负面概率、正面概率、截断提示和本次耗时。此处固定上限 128。分数只代表模型倾向。
+2. 批量模式支持含 text 列的 UTF-8 CSV，每批最多 500 条，每条最多 4,000 字符，请求总量不超过 2 MB。页面提供样例。批量占比按预测标签计数。
+3. 阈值默认 0.50。点击“仅看优先项”筛选负面评论。按人力安排查看条数时，先清空旧会话、导入新评论、显示全部，再填“最多查看”。同分按输入顺序。导出的是当前筛选后的明细。为避免电子表格执行公式，危险前缀会加单引号。
+4. 结果只保存在当前页面内，刷新可清空。系统不自动保存输入。导出的文件由使用者保管。实时页与 demo.py 生成的静态复盘页功能不同。
+
 ## 实验结果
 
 本次从预训练权重重新微调 3 轮，共 1,527 步。按验证准确率选第 3 轮（第 1527 步）。测试时固定负面阈值 0.50，三种方法使用相同的 16,276 条训练记录和 2,035 条测试记录。[results.json](results.json) 保存本次实验的完整汇总。
@@ -46,13 +61,35 @@ RBT3 筛出 954 条，其中真正标为负面的有 828 条，负面精确率�
 
 原文不同也可能产生相同词元编号。测试集有 400 条被截断，有 2 条与训练集的输入编号相同，取消截断后仍重合。仅统计未匹配的 2,033 条时，RBT3 准确率为 86.33%。主表保留全部 2,035 条。这是一次固定划分的结果，尚未验证其他来源的评论。
 
+## 冻结第三轮权重后的补充分析
+
+本节在看到主实验结果后补做。使用同一批 2,035 条测试记录，不据此重新选模型或修改主结果。汇总见 [study.json](study.json) 和 [resources.json](resources.json)。
+
+| 推理上限 | 截断数 | 判对数 | 准确率 | 原长度不超过128，判对数 / 1635 | 原长度超过128，判对数 / 400 | 每批中位耗时 |
+|---|---:|---:|---:|---:|---:|---:|
+| 64 | 834 | 1702 | 83.64% | 1394 | 308 | 209.74 ms |
+| 128 | 400 | 1757 | 86.34% | 1407 | 350 | 445.37 ms |
+| 256 | 89 | 1769 | 86.93% | 1407 | 362 | 928.97 ms |
+
+三次推理都使用按 128 个词元微调的同一组参数。原长度包含特殊标记。把上限放宽到 256，14 条改对、2 条改错，净增加 12 条。study.json 的 vs_128 中 rbt3_only 表示只有当前长度正确，baseline_only 表示只有 128 正确。长短两组的内容和标签构成可能不同，请在同一组内比较。
+
+| 按负面概率排序 | 前 100 条中负面数 | 前 500 条中负面数 | 前 1000 条中负面数 |
+|---|---:|---:|---:|
+| RBT3（128）| 100 | 492 | 851 |
+| 逻辑回归 | 99 | 480 | 837 |
+| 朴素贝叶斯 | 98 | 475 | 818 |
+
+此处按负面得分从高到低排序，不预先应用阈值。分数相同按文件顺序，保留同文记录。500 条是模拟处理量，RBT3 名单中有 98.40% 标为负面，覆盖全部 980 条差评中的 50.20%。这组结果不能直接外推到新平台。
+
+CPU 比较采用验证集前 32 条固定文本，预热一次、重复五次取中位数，计入编码和打分，排除启动、训练和文件读写。PyTorch 使用 8 个线程。逻辑回归和朴素贝叶斯分别耗时 4.70 和 5.97 ms。新进程完成一次推理后的常驻内存分别为 207.74 和 210.63 MiB，RBT3 为 781.80 MiB。常驻内存包含解释器和库，不是峰值。不同机器的时间与内存会变化。
+
 ## 环境与复现
 
 建议在独立虚拟环境中执行。以下命令均从仓库根目录运行。首次下载需要联网，本地训练和推理读取已下载的文件。使用 Python 3.11 以上并选择支持对应版本的 PyTorch。实测 Windows、Python 3.13.14、CPU，torch 2.16.0+cpu、transformers 5.27.1、datasets 5.2.0、accelerate 1.16.0、scikit-learn 1.10.0、pyarrow 27.0.0、numpy 2.5.5、huggingface-hub 2.8.0。硬件和依赖版本不同可能影响结果。
 
 ~~~bash
 python -m pip install -r requirements.txt
-python -m unittest -v test_project
+python -m unittest -v test_project test_live
 python download.py
 python split_data.py --seed 42
 python baselines.py --output-csv output/baselines.csv
@@ -61,7 +98,12 @@ python eval.py --checkpoint output/grouped/best --data-file data/grouped/validat
 python eval.py --checkpoint output/grouped/best --data-file data/grouped/test.parquet --output-csv output/grouped/test.csv --output-json output/grouped/test.json
 python compare.py
 python demo.py
+python study.py
+python resources_cpu.py
+python charts.py --local
 ~~~
+
+study.py 会按相同配置重新拟合两种基线，核对预测并在本地保存逐行得分 output/study_rows.csv。resources_cpu.py 会在 output 下创建临时基线文件，只加载本机刚刚生成的模型。charts.py 读取已发布结果即可重新制图，加 --local 则读取本机运行结果，图表输出至 output/charts/。需安装微软雅黑或 Noto Sans CJK SC 等中文字体。自动测试检查的是已发布汇总和处理逻辑，新实验数值请与发布版本分开记录。
 
 双击打开 output/demo.html，即可离线切换测试模型、检查同文异标样本和比较验证集阈值。该页读取本次保存的结果，含一条本地示例原文，请勿上传网页。演示案例对应默认的种子 42 和原始文件顺序。
 
@@ -85,6 +127,9 @@ python predict.py --checkpoint output/grouped/best --input-csv examples.csv --ou
 | eval.py、metrics.py、predict.py | 评估、指标计算和推理 |
 | compare.py | 核对文件行序、阈值、检查点、输入重合和配对结果 |
 | demo.py | 使用本地实验结果生成离线演示页 |
+| server.py、inference.py、console.html | 本地实时预测、CSV 导入、排序与导出 |
+| study.py、resources_cpu.py、charts.py | 长度、固定审阅量、CPU 耗时和内存实验，以及制图 |
+| test_live.py、study.json、resources.json | 补充测试及公开汇总 |
 | test_project.py | 检查分组、冲突标签、边界值及公开指标 |
 | requirements.txt、results.json | 依赖列表和已发布的汇总结果 |
 | data/grouped/、models/rbt3/ | 本地划分和原始模型 |

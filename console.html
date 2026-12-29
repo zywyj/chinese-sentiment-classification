@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听评 · 中文评论筛查</title>
+<style>
+:root{--ink:#112b45;--green:#067462;--red:#a63c25;--line:#d6e2e8;--gray:#516980}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--ink);background:#f2f6f8;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1210px;margin:auto;padding:0 4%}header{background:#112d49;color:white}
+header>div,.flex,nav,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header>div{height:70px}
+header b{font-size:23px;letter-spacing:3px}header small{color:#c4d7e4}header span{margin-left:auto;font-size:14px}header span:before{content:"";display:inline-block;width:8px;height:8px;background:#6bddad;border-radius:50%;margin-right:8px}
+.top{margin:25px 0 18px;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:19px}
+small,.muted{font-size:14px;color:var(--gray)}.grid{display:grid;grid-template-columns:1.12fr 1fr;gap:20px}
+article{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 25px;min-width:0}
+button,input,textarea{font:inherit}button,a{cursor:pointer;color:#115b75;text-decoration:none}
+button{background:white;border:1px solid #ccdae1;border-radius:7px;padding:6px 13px;font-size:14px}
+button:hover,a:hover{background:#e7f4f4}button:disabled{opacity:.48;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid #57a7ce}
+nav{gap:24px;border-bottom:1px solid var(--line)}nav button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:0 0 10px;font-size:17px;color:var(--gray)}
+nav [aria-pressed=true]{border-color:var(--green);font-weight:bold;color:var(--green)}
+textarea{display:block;margin:16px 0 9px;resize:vertical;min-height:112px;width:100%;padding:12px 14px;border:1px solid #a8c1cc;border-radius:8px;color:inherit;line-height:1.7}
+.between{justify-content:space-between}.eg{padding:3px 9px;font-size:13px;border-radius:5px}
+.primary{background:var(--green);color:white;border:0;padding:10px 24px;font-weight:bold;font-size:16px}.primary:hover{background:#035949}.actions{margin-top:20px}#status{font-size:14px;flex:1;min-width:120px}
+#batch{padding:24px 0 16px;min-height:169px}#file{display:block;width:100%;margin:12px 0}
+output{font-size:22px;font-weight:bold;color:var(--green)}input[type=range]{width:100%;accent-color:var(--green);margin:0 0 16px}
+.result{display:flex;align-items:center;justify-content:space-between;margin:14px 0 12px;gap:14px;flex-wrap:wrap}
+#verdict{font-size:26px;font-weight:bold}.neg{color:var(--red)}.pos{color:var(--green)}
+.track{height:14px;border-radius:6px;background:#b9cdd6;overflow:hidden;margin:12px 0}#negbar{height:100%;background:#e77f5b}
+#details{margin-top:12px;min-height:44px}.past{margin-top:20px}#note{font-size:14px;margin-top:6px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;margin-top:15px}
+td,th{border-bottom:1px solid #e4ecf0;padding:10px;white-space:nowrap}th{background:#f1f6f8;color:#466076;font-weight:500;font-size:14px}
+td:nth-child(2){white-space:pre-wrap;overflow-wrap:anywhere;min-width:220px;max-width:520px}tr:last-child td{border:0}
+footer{padding:18px 0 32px}#error{color:var(--red);margin-top:10px}#error:empty{margin:0}.scroll{overflow:auto;max-height:360px}
+[hidden]{display:none!important}
+@media(max-width:830px){.grid{grid-template-columns:1fr}header small{display:none}article{padding:18px}.top{margin:15px 0}.flex{gap:8px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header><div><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 16v5M11 9v18M18 4v28M25 12v12M32 16v4" stroke="#6bddad" stroke-width="4" stroke-linecap="round"/></svg><b>听评</b><small>中文评论情感分类</small><span>RBT3　·　本机 CPU</span></div></header>
+<main>
+<div class="top"><h1>哪些评论需要先看？</h1><small>按负面概率排序，分数越高越靠前</small></div>
+<div class="grid">
+<article>
+<nav><button id="singleBtn" aria-pressed="true">单条评论</button><button id="batchBtn" aria-pressed="false">批量导入</button></nav>
+<div id="single">
+<textarea id="text" aria-label="评论原文" maxlength="4000" placeholder="输入一条评论，或选择下方示例"></textarea>
+<div class="flex between"><div class="flex"><small>试一试</small><button class="eg">入住好评</button><button class="eg">隔音投诉</button><button class="eg">前后转折</button></div><small id="count">0 / 4000</small></div>
+</div>
+<div id="batch" hidden><b>选择带有 text 列的 CSV</b><input type="file" accept=".csv,text/csv" id="file" aria-label="选择 CSV 文件"><small>UTF-8 编码，最多 500 条，建议小于 1 MB。<br><a href="/sample.csv" download="示例.csv">下载示例文件</a></small></div>
+<div class="flex actions"><button id="go" class="primary">开始预测</button><span id="status" class="muted" role="status">仅在本机处理</span></div><p id="error" role="alert"></p>
+</article>
+<article>
+<div class="flex between"><label for="threshold"><b>负面判定阈值</b></label><div class="flex"><output id="limit">0.50</output><button id="reset" class="eg">恢复默认</button></div></div>
+<input id="threshold" type="range" min="5" max="95" value="50" step="1">
+<div aria-live="polite"><div class="result"><span id="verdict">等待输入</span><small id="tokens">输入上限 128 词元</small></div>
+<div class="flex between"><b class="neg" id="negative">负面　—</b><b class="pos" id="positive">正面　—</b></div>
+<div class="track" id="track"><div id="negbar"></div></div>
+<p class="muted" id="details">负面概率达到阈值时，评论进入优先查看名单。拖动滑块可比较不同门槛下的结果。</p></div>
+</article></div>
+<article class="past">
+<div class="flex between"><h2>本次会话</h2><div class="flex"><label class="muted">最多查看 <input type="number" id="budget" min="1" step="1" placeholder="不限" style="width:76px;padding:4px;border:1px solid #ccdae1;border-radius:5px"> 条</label><button id="top" disabled>仅看优先项</button><button id="save" disabled>导出 CSV</button><button id="clear" disabled>清空记录</button></div></div>
+<p id="note" class="muted"></p><div class="scroll">
+<table><thead><tr><th>顺序</th><th>评论原文</th><th>负面概率</th><th>预测</th><th>输入</th></tr></thead><tbody id="list"></tbody></table>
+</div></article>
+<footer class="muted">评论只保留在当前页面，刷新后清空。模型判断整条评论的情感倾向，具体投诉内容仍需人工核对。</footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), examples=['房间整洁，前台还帮忙寄存行李，下次还来。','窗外的车声一夜没停，根本睡不着。','位置很方便，前台也热情，可惜屋里烟味太重了。'];
+let batch=false, busy=false, priority=false, rows=[], recent=[], visible=[];
+const pct=p=>(p*100).toFixed(2)+'%', threshold=()=>Number($('threshold').value)/100;
+const label=p=>p>=threshold()?'负面':'正面';
+function mode(on){
+ batch=on;$('batch').hidden=!on;$('single').hidden=on;
+ $('singleBtn').setAttribute('aria-pressed',String(!on));$('batchBtn').setAttribute('aria-pressed',String(on));
+ $('go').textContent=on?'开始批量预测':'开始预测';$('error').textContent='';
+}
+$('singleBtn').onclick=()=>mode(false);$('batchBtn').onclick=()=>mode(true);
+$('text').oninput=()=>{$('count').textContent=$('text').value.length+' / 4000'};
+document.querySelectorAll('.eg').forEach((el,i)=>{if(i<3)el.onclick=()=>{$('text').value=examples[i];$('text').oninput()}});
+function render(){
+ const t=threshold(),hits=rows.filter(r=>r.negative>=t).length;
+ $('limit').textContent=t.toFixed(2);
+ $('note').textContent=rows.length?'累计 '+rows.length+' 条　·　优先查看 '+hits+' 条　·　其余 '+(rows.length-hits)+' 条':'还没有预测记录';
+ $('top').textContent=priority?'查看全部':'仅看优先项';
+ $('top').disabled=$('clear').disabled=busy||!rows.length;
+ $('verdict').className='';$('track').style.background=recent.length?'#349d8b':'#dfe9ed';
+ if(recent.length){
+   const n=recent.filter(r=>r.negative>=t).length,one=recent.length===1,r=recent[0],p=one?r.negative:n/recent.length;
+   $('tokens').textContent=one?'最近一条 · '+r.tokens+' 词元':'最近一批 · '+recent.length+' 条';
+   $('verdict').textContent=one?label(p)+(n?' · 优先查看':''):'优先查看 '+n+' 条';
+   if(one)$('verdict').className=n?'neg':'pos';
+   $('negative').textContent='负面　'+(one?pct(p):n+' 条');$('positive').textContent='正面　'+(one?pct(1-p):(recent.length-n)+' 条');
+   $('negbar').style.width=(100*p)+'%';
+   $('details').textContent=one?('负面得分 '+(n?'达到':'低于')+' 当前阈值。'+(r.tokens>128?'输入超过上限，已从右侧截断。':'全文已参与判断。')+'调整阈值只改变分类规则。'):'本批有 '+recent.filter(r=>r.tokens>128).length+' 条被截断。色条表示本批预测类别占比，明细按负面概率从高到低排列。';
+ }else{
+   $('verdict').textContent='等待输入';$('tokens').textContent='输入上限 128 词元';$('negative').textContent='负面　—';$('positive').textContent='正面　—';$('negbar').style.width='0';
+   $('details').textContent='负面概率达到阈值时，评论进入优先查看名单。拖动滑块可比较不同门槛下的结果。';
+ }
+ visible=rows.filter(r=>!priority||r.negative>=t).sort((a,b)=>b.negative-a.negative||a.id-b.id);
+ const k=Number($('budget').value);
+ if(k>0)visible=visible.slice(0,Math.max(1,Math.floor(k)));
+ if(rows.length)$('note').textContent+='　·　当前显示及导出 '+visible.length+' 条';
+ $('save').disabled=busy||!visible.length;
+ $('list').replaceChildren();
+ for(const r of visible){
+   const tr=document.createElement('tr');
+   [r.id,r.text,pct(r.negative),label(r.negative),r.tokens>128?'已截断':'完整'].forEach((v,i)=>{
+     const cell=document.createElement('td');cell.textContent=v;if(i===3)cell.className=r.negative>=t?'neg':'pos';tr.appendChild(cell)
+   });$('list').appendChild(tr)
+ }
+}
+$('budget').oninput=render;$('threshold').oninput=render;$('reset').onclick=()=>{$('threshold').value=50;render()};
+$('top').onclick=()=>{priority=!priority;render()};
+$('clear').onclick=()=>{recent=[];rows=[];priority=false;$('budget').value='';$('status').textContent='记录已清空';$('error').textContent='';$('file').value='';$('text').value='';$('text').oninput();render()};
+$('go').onclick=async()=>{
+ if(busy)return;
+ busy=true;$('error').textContent='';$('status').textContent='模型正在处理…';
+ const controls=document.querySelectorAll('#go,nav button,#file,#text,.eg:not(#reset)');
+ controls.forEach(el=>el.disabled=true);render();
+ try{
+   let data={text:$('text').value};
+   if(batch){
+     const f=$('file').files[0];if(!f||f.size>2000000)throw Error('请选择小于 2 MB 的 CSV');
+     data={csv:new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())};
+   }else if(!data.text.trim())throw Error('请先填写评论');
+   const start=performance.now();
+   const resp=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+   const result=await resp.json();
+   if(!resp.ok)throw Error(result.error||'请求失败，请检查本地服务');
+   recent=result.rows.map((r,i)=>({...r,id:rows.length+i+1}));rows.push(...recent);priority=false;
+   $('status').textContent='已处理 '+recent.length+' 条 · '+Math.round(performance.now()-start)+' ms';
+ }catch(e){$('error').textContent=e.name==='TypeError'?'请检查本地服务及 CSV 的 UTF-8 编码':e.message;$('status').textContent='本次未新增记录'}
+ finally{busy=false;controls.forEach(el=>el.disabled=false);render()}
+};
+// Escape spreadsheet formulas even when a review begins with whitespace.
+function safe(s){s=String(s);if(/^\s*[=+\-@]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+$('save').onclick=()=>{
+ const table=[['index','text','negative_probability','positive_probability','threshold','prediction','tokens','truncated'],...visible.map(r=>[r.id,r.text,r.negative,1-r.negative,threshold(),label(r.negative),r.tokens,r.tokens>128])];
+ const url=URL.createObjectURL(new Blob(['\ufeff'+table.map(row=>row.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='评论筛查结果.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+};
+render();
+</script>
+</body></html>

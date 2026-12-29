@@ -25,6 +25,16 @@ def score(model, x_train, y_train, x_test, y_test):
     return pred, {"accuracy": float(accuracy_score(y_test, pred)), "macro_f1": float(f1_score(y_test, pred, average="macro")), "negative_recall": float(recall_score(y_test, pred, pos_label=0))}
 
 
+def make_models():
+    """Return unfitted pipelines. Both comparators learn the vocabulary on train only."""
+    features = dict(analyzer="char", ngram_range=(2, 5), min_df=2, max_features=100000)
+    return {
+        "tfidf_logistic_regression": Pipeline([("tfidf", TfidfVectorizer(**features)),
+                                              ("clf", LogisticRegression(max_iter=1000, random_state=42))]),
+        "tfidf_naive_bayes": Pipeline([("tfidf", TfidfVectorizer(**features)), ("clf", MultinomialNB())]),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input-dir", type=Path, default=Path("data/grouped"))
@@ -33,11 +43,7 @@ def main() -> None:
     args = parser.parse_args()
     x_train, y_train = load_split(args.input_dir / "train.parquet")
     x_test, y_test = load_split(args.input_dir / "test.parquet")
-    vectorizer = {"analyzer": "char", "ngram_range": (2, 5), "min_df": 2, "max_features": 100000}
-    models = {
-        "tfidf_logistic_regression": Pipeline([("tfidf", TfidfVectorizer(**vectorizer)), ("clf", LogisticRegression(max_iter=1000, random_state=42))]),
-        "tfidf_naive_bayes": Pipeline([("tfidf", TfidfVectorizer(**vectorizer)), ("clf", MultinomialNB())]),
-    }
+    models = make_models()
     predictions, results = {}, {}
     for name, model in models.items():
         predictions[name], results[name] = score(model, x_train, y_train, x_test, y_test)

@@ -1,0 +1,14 @@
+{
+  "tfidf_logistic_regression": {
+    "files_mib": 4.41,
+    "rss_mib": 207.74
+  },
+  "tfidf_naive_bayes": {
+    "files_mib": 6.7,
+    "rss_mib": 210.63
+  },
+  "rbt128": {
+    "files_mib": 147.21,
+    "rss_mib": 781.8
+  }
+}
