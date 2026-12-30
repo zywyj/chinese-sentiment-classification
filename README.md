@@ -2,6 +2,12 @@
 
 输入一条中文评论，判断整体情感是负面（0）还是正面（1）。本项目用 [hfl/rbt3](https://huggingface.co/hfl/rbt3) 微调二分类器，并与字符 TF-IDF 逻辑回归、多项式朴素贝叶斯比较。支持单句和 CSV 批量预测。
 
+## 快速演示
+
+- 无需训练。下载并解压仓库，用浏览器打开 [report_demo/compare.html](report_demo/compare.html)。页面展示本次实验的固定结果，可拖动滑块，按相同阅读量比较三种方法。
+- 预测新留言。需要训练好的本地权重。启动后选“批量导入”，选择 [sample.csv](report_demo/sample.csv) 核对三条自拟留言。页面右上角可进入“实验对照”。
+- 复核数据。完成下方复现步骤后，运行 `python -m report_demo.recheck`，检查重复原文、长度分布、逐条改判和每个阅读名额下的检出数。详见[演示与复核说明](report_demo/README.md)。
+
 ## 在本机打开实时预测页
 
 先按下方“环境与复现”完成训练，或准备好自己的微调检查点。进入仓库根目录后运行以下命令。
@@ -15,7 +21,7 @@ python server.py --open
 1. 输入一句新评论，点击“开始预测”。页面显示负面概率、正面概率、截断提示和本次耗时。此处固定上限 128。分数只代表模型倾向。
 2. 批量模式支持含 text 列的 UTF-8 CSV，每批最多 500 条，每条最多 4,000 字符，请求总量不超过 2 MB。页面提供样例。批量占比按预测标签计数。
 3. 阈值默认 0.50。点击“仅看优先项”筛选负面评论。按人力安排查看条数时，先清空旧会话、导入新评论、显示全部，再填“最多查看”。同分按输入顺序。导出的是当前筛选后的明细。为避免电子表格执行公式，危险前缀会加单引号。
-4. 结果只保存在当前页面内，刷新可清空。系统不自动保存输入。导出的文件由使用者保管。实时页与 demo.py 生成的静态复盘页功能不同。
+4. 结果只保存在当前页面内，刷新可清空。系统不自动保存输入。导出的文件由使用者保管。实验对照页使用已保存的汇总，不会读取新提交的评论。
 
 ## 实验结果
 
@@ -97,15 +103,13 @@ python train.py
 python eval.py --checkpoint output/grouped/best --data-file data/grouped/validation.parquet --output-csv output/grouped/validation.csv --output-json output/grouped/validation.json
 python eval.py --checkpoint output/grouped/best --data-file data/grouped/test.parquet --output-csv output/grouped/test.csv --output-json output/grouped/test.json
 python compare.py
-python demo.py
 python study.py
+python -m report_demo.recheck
 python resources_cpu.py
 python charts.py --local
 ~~~
 
 study.py 会按相同配置重新拟合两种基线，核对预测并在本地保存逐行得分 output/study_rows.csv。resources_cpu.py 会在 output 下创建临时基线文件，只加载本机刚刚生成的模型。charts.py 读取已发布结果即可重新制图，加 --local 则读取本机运行结果，图表输出至 output/charts/。需安装微软雅黑或 Noto Sans CJK SC 等中文字体。自动测试检查的是已发布汇总和处理逻辑，新实验数值请与发布版本分开记录。
-
-双击打开 output/demo.html，即可离线切换测试模型、检查同文异标样本和比较验证集阈值。该页读取本次保存的结果，含一条本地示例原文，请勿上传网页。演示案例对应默认的种子 42 和原始文件顺序。
 
 每次训练请使用空的输出目录，已有实验需先另存。若用自定义路径，后续评估与比较的目录也要相应指定。两个基线均从训练文本拟合 2 至 5 字符的 TF-IDF，最小文档频数为 2，最多 100,000 个特征。RBT3 输入上限 128 个词元，批量 32，学习率 2e-5，权重衰减 0.01，预热比例 10%。
 
@@ -117,6 +121,17 @@ python predict.py --checkpoint output/grouped/best --input-csv examples.csv --ou
 ~~~
 
 批量输入文件使用 UTF-8 编码，包含 text 列。输出给出正负面得分和类别。可用 --threshold 调整负面判定阈值。模型只做整条评论二分类，不能分别评价每个方面。复现上表应保持默认阈值。
+
+## 数据与改判复核
+
+表 6-2 中的 20,346 条记录对应 18,782 份不同原文，其中 30 组带有相反标签。图 6.2 使用未截断、未填充且含首尾标记的词元长度。全体中 4,006 条超过 128 个词元。主实验保留全部测试记录。单独排除测试集中 14 条不含汉字的评论后，三种方法在 2,021 条中分别判对 1,675、1,715、1,747 条，按朴素贝叶斯、逻辑回归、RBT3 排列。
+
+| 方法变化 | 原标签 | 改对 | 改错 | 净变化 |
+|---|---|---:|---:|---:|
+| 朴素贝叶斯 → 逻辑回归 | 负面 | 49 | 12 | +37 |
+| 朴素贝叶斯 → 逻辑回归 | 正面 | 37 | 35 | +2 |
+| 逻辑回归 → RBT3 | 负面 | 41 | 57 | −16 |
+| 逻辑回归 → RBT3 | 正面 | 92 | 44 | +48 |
 
 ## 逐条核对实验前后的变化
 
@@ -147,7 +162,7 @@ python paired_analysis.py --probe
 | baselines.py、train.py | 拟合两种基线，按验证准确率保存 RBT3 |
 | eval.py、metrics.py、predict.py | 评估、指标计算和推理 |
 | compare.py | 核对文件行序、阈值、检查点、输入重合和配对结果 |
-| demo.py | 使用本地实验结果生成离线演示页 |
+| report_demo/ | 实验对照网页、三条自拟输入、数据与逐条结果复核及演示说明 |
 | server.py、inference.py、console.html | 本地实时预测、CSV 导入、排序与导出 |
 | study.py、resources_cpu.py、charts.py | 长度、固定审阅量、CPU 耗时和内存实验，以及制图 |
 | paired_analysis.py | 配对改判、固定阅读量、按原文重抽和分段预测 |

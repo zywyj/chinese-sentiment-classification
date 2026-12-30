@@ -75,6 +75,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply(403,{})
         path = urlsplit(self.path).path
+        if path == '/health':
+            return self.reply(200, {'app':'tingping-rbt3', 'ready':True})
+        if path in ('/compare', '/compare.html'):
+            content = (ROOT/'report_demo'/'compare.html').read_bytes().replace(b'http://127.0.0.1:8765/', b'/')
+            return self.reply(200,content,'text/html; charset=utf-8')
         if path == '/':
             return self.reply(200,(ROOT/'console.html').read_bytes(),'text/html; charset=utf-8')
         if path == '/sample.csv':
@@ -110,8 +115,29 @@ def main():
     args = parser.parse_args()
     if not (args.checkpoint/'model.safetensors').is_file():
         parser.error('未找到微调权重。请先训练，或用 --checkpoint 指向 best 文件夹。')
+    if args.open:
+        from http.client import HTTPConnection,HTTPException
+        existing = HTTPConnection('127.0.0.1',args.port,timeout=2)
+        try:
+            existing.request('GET','/health')
+            response = existing.getresponse()
+            if response.status==200 and json.loads(response.read(256)).get('app')=='tingping-rbt3':
+                url = f'http://127.0.0.1:{args.port}/'
+                print('服务已经启动，直接打开网页', url, flush=True)
+                webbrowser.open(url)
+                return
+        except (OSError,ValueError,AttributeError,HTTPException):
+            pass
+        finally:
+            existing.close()
+    print('正在加载本机模型，请稍候。网页打开后请保留本窗口。', flush=True)
     from inference import Classifier
-    server = ThreadingHTTPServer(('127.0.0.1',args.port), Handler)
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1',args.port), Handler)
+    except OSError as error:
+        if not args.open or getattr(error,'winerror',None) != 10048:
+            raise
+        server = ThreadingHTTPServer(('127.0.0.1',0), Handler)
     server.model = Classifier(args.checkpoint)
     server.busy = threading.Lock()
     url = f'http://127.0.0.1:{server.server_port}/'

@@ -32,10 +32,12 @@ td:nth-child(2){white-space:pre-wrap;overflow-wrap:anywhere;min-width:220px;max-
 footer{padding:18px 0 32px}#error{color:var(--red);margin-top:10px}#error:empty{margin:0}.scroll{overflow:auto;max-height:360px}
 [hidden]{display:none!important}
 @media(max-width:830px){.grid{grid-template-columns:1fr}header small{display:none}article{padding:18px}.top{margin:15px 0}.flex{gap:8px}h1{font-size:24px}}
+header a{color:#b6f3df;font-size:15px;padding:4px 9px;border:1px solid #70bcad;border-radius:6px}header a:hover{background:#254c60}
+@media(max-width:540px){header span{display:none}header a{margin-left:auto}}
 </style>
 </head>
 <body>
-<header><div><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 16v5M11 9v18M18 4v28M25 12v12M32 16v4" stroke="#6bddad" stroke-width="4" stroke-linecap="round"/></svg><b>听评</b><small>中文评论情感分类</small><span>RBT3　·　本机 CPU</span></div></header>
+<header><div><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 16v5M11 9v18M18 4v28M25 12v12M32 16v4" stroke="#6bddad" stroke-width="4" stroke-linecap="round"/></svg><b>听评</b><small>中文评论情感分类</small><span>RBT3　·　本机 CPU</span><a href="compare.html" target="_blank" rel="noopener">实验对照 ↗</a></div></header>
 <main>
 <div class="top"><h1>哪些评论需要先看？</h1><small>按负面概率排序，分数越高越靠前</small></div>
 <div class="grid">
@@ -64,6 +66,9 @@ footer{padding:18px 0 32px}#error{color:var(--red);margin-top:10px}#error:empty{
 <footer class="muted">评论只保留在当前页面，刷新后清空。模型判断整条评论的情感倾向，具体投诉内容仍需人工核对。</footer></main>
 <script>
 'use strict';
+if(location.protocol==='file:'){
+ document.querySelector('main').innerHTML='<article style="margin:32px auto"><h1>先启动本机模型</h1><p>在项目根目录运行 python server.py --open，等浏览器自动打开。请保持命令窗口开启。</p><p><a href="http://127.0.0.1:8765/">打开已启动的实时预测页</a>　<a href="report_demo/compare.html">离线查看实验对照</a></p></article>';
+}else{
 const $=id=>document.getElementById(id), examples=['房间整洁，前台还帮忙寄存行李，下次还来。','窗外的车声一夜没停，根本睡不着。','位置很方便，前台也热情，可惜屋里烟味太重了。'];
 let batch=false, busy=false, priority=false, rows=[], recent=[], visible=[];
 const pct=p=>(p*100).toFixed(2)+'%', threshold=()=>Number($('threshold').value)/100;
@@ -139,5 +144,6 @@ $('save').onclick=()=>{
  const a=document.createElement('a');a.href=url;a.download='评论筛查结果.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 };
 render();
+}
 </script>
 </body></html>
